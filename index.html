@@ -1,227 +1,1294 @@
 <!DOCTYPE html>
 <html lang="id">
-  <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Prima EMR - Pencarian Pasien</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    
-    <style>
-      body { background-color: #f0f2f5; font-family: 'Segoe UI', Tahoma, sans-serif; font-size: 0.9rem; }
-      
-      /* Navbar Atas Pengganti Sidebar */
-      .top-navbar { background-color: #1e293b; padding: 15px 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); margin-bottom: 20px; }
-      .brand-title { color: #0dcaf0; font-weight: bold; font-size: 1.2rem; margin: 0; }
-      
-      .profile-box { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); text-align: center; }
-      .ai-box { border: 2px solid #0dcaf0; border-radius: 15px; padding: 20px; background: white; margin-bottom: 20px;}
-      .badge-demo { font-size: 0.75rem; background-color: #e2e8f0; color: #334155; padding: 4px 8px; border-radius: 12px; margin: 2px; display: inline-block;}
-      
-      .visit-card { transition: all 0.2s; border-left: 4px solid #0dcaf0 !important; }
-      .visit-card:hover { transform: translateX(5px); box-shadow: 0 4px 8px rgba(0,0,0,0.1) !important; }
-      .custom-scrollbar::-webkit-scrollbar { width: 6px; }
-      .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-    </style>
-  </head>
-  <body>
-    
-    <div class="top-navbar d-flex justify-content-between align-items-center">
-        <h1 class="brand-title">🏥 Prima EMR <span class="text-white fw-normal ms-2 fs-6">| Sistem Rekam Medis Elektronik</span></h1>
-    </div>
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Prima EMR</title>
 
-    <div class="container-fluid px-4">
-         <div class="row">
-          
-          <div class="col-md-3">
-            <div class="profile-box position-sticky" style="top: 20px;">
-              <h6 class="text-start text-primary mb-2 fw-bold">Pencarian Pasien:</h6>
-              <div class="input-group mb-4">
-                  <input type="text" id="search-patient" class="form-control" placeholder="Ketik No RM / Nama..." onkeypress="if(event.key === 'Enter') executeSearch()">
-                  <button id="btn-search" class="btn btn-primary fw-bold" onclick="executeSearch()">CARI</button>
-              </div>
-              
-              <img src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png" width="100" class="rounded-circle mb-3 shadow-sm">
-              <h5 id="p-name" class="fw-bold text-dark">-</h5>
-              <p id="p-norm" class="text-muted small mb-3">No RM: -</p>
-              
-              <div class="text-center mb-3">
-                  <span id="p-gender" class="badge-demo">Gender: -</span>
-                  <span id="p-age" class="badge-demo">Umur: -</span><br>
-                  <span id="p-kab" class="badge-demo">Kota: -</span>
-                  <span id="p-telp" class="badge-demo">📞 -</span>
-              </div>
-              <hr>
-              <div class="bg-light p-2 rounded mb-2 border text-start">
-                  <small class="text-muted d-block fw-bold">Total Kunjungan (Sejarah)</small>
-                  <strong id="p-visit-count" class="text-primary fs-5">-</strong>
-              </div>
-              <div class="bg-light p-2 rounded border text-start">
-                  <small class="text-muted d-block fw-bold">Total Biaya RS (Sejarah)</small>
-                  <strong id="p-visit-cost" class="text-danger fs-6">-</strong>
-              </div>
-            </div>
-          </div>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-          <div class="col-md-9">
-            <div class="ai-box shadow-sm">
-                <span class="text-info small fw-bold">🤖 AI Asisten Rekam Medis:</span>
-                <div class="mt-2 d-flex">
-                    <input type="text" id="ai-input" class="form-control me-2 border-info" placeholder="Contoh: Obat apa saja yang pernah diresepkan untuk pasien ini?" onkeypress="if(event.key === 'Enter') askAI()">
-                    <button class="btn btn-info text-white fw-bold" onclick="askAI()">Tanya AI</button>
-                </div>
-                <div id="ai-answer" class="text-success fst-italic mt-2 small"></div>
-            </div>
+  <style>
+    :root {
+      --bg: #eef4ff;
+      --panel: #ffffff;
+      --border: #d9e6ff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --danger: #dc2626;
+    }
 
-            <div class="d-flex justify-content-between align-items-end mb-3 mt-4">
-                <h5 class="fw-bold text-secondary mb-0">Timeline Riwayat Kunjungan</h5>
-            </div>
-            
-            <div id="p-history-container" class="custom-scrollbar" style="max-height: 75vh; overflow-y: auto; padding-right: 10px;">
-                <div class="text-center text-muted p-5 border rounded bg-white shadow-sm mt-2">
-                    <h1 class="display-4 mb-3 text-primary">🔍</h1>
-                    <h5>Database Rekam Medis Terhubung</h5>
-                    <p class="mb-0">Silakan ketik <b>Nomor RM</b> atau <b>Nama Pasien</b> di kotak pencarian sebelah kiri untuk melihat riwayat medis lengkap.</p>
-                </div>
-            </div>
-          </div>
+    * { box-sizing: border-box; }
 
+    html, body {
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      font-family: 'Segoe UI', Tahoma, sans-serif;
+      background: linear-gradient(180deg, #f6f9ff 0%, #edf3ff 100%);
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .app-shell {
+      height: 100vh;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* HEADER */
+    .app-header {
+      flex: 0 0 auto;
+      background: linear-gradient(135deg, #dff0ff 0%, #cfe7ff 100%);
+      border: 1px solid #c7defd;
+      border-radius: 18px;
+      padding: 12px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      min-height: 82px;
+    }
+
+    .app-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .app-title h1 {
+      margin: 0;
+      font-size: 2rem;
+      font-weight: 900;
+      line-height: 1.05;
+      color: #0b1220;
+    }
+
+    .app-sub {
+      color: #475569;
+      font-size: 0.9rem;
+      margin-top: 4px;
+      font-weight: 500;
+    }
+
+    .header-badge {
+      background: rgba(255,255,255,0.85);
+      color: var(--primary);
+      border: 1px solid #cfe0ff;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-weight: 800;
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+
+    /* MAIN GRID */
+    .main-grid {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 370px 1fr;
+      gap: 12px;
+    }
+
+    .panel {
+      background: rgba(255,255,255,0.9);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.05);
+    }
+
+    /* LEFT PANEL = NO SCROLL */
+    .left-panel {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      gap: 10px;
+    }
+
+    /* RIGHT PANEL */
+    .right-panel {
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* SEARCH */
+    .search-wrap {
+      flex: 0 0 auto;
+    }
+
+    .section-label {
+      font-size: 1rem;
+      font-weight: 900;
+      color: var(--primary);
+      margin-bottom: 8px;
+    }
+
+    .input-group-sm-custom .form-control {
+      height: 48px;
+      border-radius: 14px 0 0 14px !important;
+      border: 1px solid #cfe0ff;
+      font-size: 1rem;
+      font-weight: 600;
+      box-shadow: none !important;
+    }
+
+    .input-group-sm-custom .btn {
+      border-radius: 0 14px 14px 0 !important;
+      min-width: 58px;
+      font-weight: 800;
+      font-size: 1rem;
+    }
+
+    /* PROFILE */
+    .profile-mini {
+      flex: 0 0 auto;
+      text-align: center;
+      padding: 4px 2px 8px;
+      border-bottom: 1px solid #e7eefc;
+    }
+
+    .avatar {
+      width: 88px;
+      height: 88px;
+      border-radius: 50%;
+      object-fit: cover;
+      box-shadow: 0 8px 18px rgba(37, 99, 235, 0.08);
+      margin-bottom: 8px;
+    }
+
+    .patient-name {
+      font-size: 1.35rem;
+      font-weight: 900;
+      margin-bottom: 4px;
+      color: #0f172a;
+      line-height: 1.15;
+      min-height: 30px;
+    }
+
+    .patient-rm {
+      font-size: 0.95rem;
+      color: #64748b;
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+
+    .flag-box {
+      min-height: 28px;
+      margin-bottom: 6px;
+    }
+
+    .badge-demo {
+      font-size: 0.85rem;
+      background-color: #edf3ff;
+      color: #334155;
+      padding: 6px 10px;
+      border-radius: 999px;
+      margin: 3px;
+      display: inline-block;
+      border: 1px solid #dbeafe;
+      font-weight: 700;
+    }
+
+    /* KPI */
+    .kpi-grid {
+      flex: 0 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .kpi-card {
+      background: linear-gradient(180deg, #fbfdff, #f4f8ff);
+      border: 1px solid #dde8ff;
+      border-radius: 14px;
+      padding: 10px;
+      min-height: 78px;
+    }
+
+    .kpi-label {
+      font-size: 0.84rem;
+      color: #64748b;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .kpi-value {
+      font-size: 1.1rem;
+      font-weight: 900;
+      line-height: 1.2;
+    }
+
+    /* FORECAST */
+    .forecast-box {
+      flex: 0 0 auto;
+      background: linear-gradient(180deg, #f6fff8, #effcf3);
+      border: 1px solid #ccefd6;
+      border-left: 4px solid var(--success);
+      border-radius: 14px;
+      padding: 10px;
+      display: none;
+    }
+
+    .forecast-title {
+      font-size: 0.88rem;
+      color: var(--success);
+      font-weight: 900;
+      margin-bottom: 4px;
+    }
+
+    .forecast-value {
+      font-size: 0.98rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+      color: #14532d;
+    }
+
+    /* CHART COMPACT - NO SCROLL */
+    .mini-chart-box {
+      flex: 1 1 auto;
+      min-height: 0;
+      background: linear-gradient(180deg, #fbfdff, #f6f9ff);
+      border: 1px solid #dde8ff;
+      border-radius: 14px;
+      padding: 10px 10px 8px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .mini-chart-title {
+      flex: 0 0 auto;
+      font-size: 0.92rem;
+      font-weight: 900;
+      color: #334155;
+      margin-bottom: 6px;
+    }
+
+    .mini-chart-canvas-wrap {
+      flex: 1 1 auto;
+      min-height: 150px;
+      height: 100%;
+      position: relative;
+    }
+
+    #chartPatientMini {
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* ALERT */
+    .alert-box {
+      display: none;
+      border-radius: 14px;
+      padding: 12px 16px;
+      font-size: 0.95rem;
+      font-weight: 800;
+      border: 1px solid #dbeafe;
+      background: #f8fbff;
+    }
+
+    /* AI */
+    .ai-box {
+      flex: 0 0 auto;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ai-title {
+      font-size: 1rem;
+      font-weight: 900;
+      color: var(--primary);
+    }
+
+    .ai-row {
+      display: grid;
+      grid-template-columns: 1fr 110px;
+      gap: 10px;
+    }
+
+    .ai-row .form-control {
+      height: 48px;
+      border-radius: 12px;
+      border: 1px solid #cfe0ff;
+      font-size: 1rem;
+      font-weight: 600;
+      box-shadow: none !important;
+    }
+
+    .ai-row .btn {
+      border-radius: 12px;
+      font-weight: 900;
+      font-size: 1rem;
+    }
+
+    .ai-answer {
+      min-height: 22px;
+      font-size: 0.92rem;
+      color: #166534;
+      font-style: italic;
+      font-weight: 600;
+    }
+
+    /* TIMELINE */
+    .timeline-shell {
+      flex: 1 1 auto;
+      min-height: 0;
+      padding: 12px 14px 14px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .timeline-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+
+    .timeline-title {
+      font-size: 1.35rem;
+      font-weight: 900;
+      color: #334155;
+      margin: 0;
+    }
+
+    .timeline-count {
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: #64748b;
+      background: #f8fbff;
+      border: 1px solid #dde8ff;
+      border-radius: 999px;
+      padding: 6px 12px;
+      white-space: nowrap;
+    }
+
+    .history-area {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      padding-right: 6px;
+      scroll-behavior: smooth;
+    }
+
+    .history-area::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .history-area::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 10px;
+    }
+
+    .empty-box {
+      height: 100%;
+      min-height: 220px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      color: #64748b;
+      border: 2px dashed #dbe7fb;
+      border-radius: 16px;
+      background: linear-gradient(180deg, #fcfdff, #f7faff);
+      text-align: center;
+      padding: 18px;
+    }
+
+    /* VISIT CARD */
+    .visit-card {
+      background: linear-gradient(180deg, #ffffff, #fbfdff);
+      border: 1px solid #e0ebff;
+      border-left: 4px solid #38bdf8;
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 10px;
+      transition: all 0.25s ease;
+    }
+
+    .visit-card:hover {
+      transform: translateX(3px);
+      box-shadow: 0 10px 22px rgba(15, 23, 42, 0.05);
+    }
+
+    .highlight-card {
+      border-left: 6px solid var(--primary) !important;
+      background: #f0f8ff !important;
+      box-shadow: 0 12px 24px rgba(37, 99, 235, 0.12) !important;
+    }
+
+    .visit-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .visit-date {
+      font-size: 1.1rem;
+      font-weight: 900;
+      color: var(--primary);
+    }
+
+    .visit-inst {
+      color: #475569;
+      font-weight: 700;
+      font-size: 0.95rem;
+      margin-top: 2px;
+    }
+
+    .visit-price {
+      font-size: 0.95rem;
+      font-weight: 900;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid #bbf7d0;
+      background: #f0fdf4;
+      color: #15803d;
+      white-space: nowrap;
+    }
+
+    .diag-line {
+      margin-bottom: 8px;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .diag-pill {
+      background: #ef4444;
+      color: white;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      font-weight: 900;
+      margin-right: 8px;
+    }
+
+    .visit-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .mini-col-title {
+      font-size: 0.88rem;
+      color: #475569;
+      font-weight: 900;
+      margin-bottom: 6px;
+    }
+
+    .item-badge {
+      font-size: 0.8rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      margin-right: 6px;
+      display: inline-block;
+      margin-bottom: 6px;
+      border: 1px solid transparent;
+      font-weight: 700;
+    }
+
+    .item-obat {
+      background-color: #e0f2fe;
+      color: #0f172a;
+      border-color: #bae6fd;
+    }
+
+    .item-tindakan {
+      background-color: #fef08a;
+      color: #713f12;
+      border-color: #fde047;
+    }
+
+    .subtle-text {
+      color: #64748b;
+      font-size: 0.85rem;
+      font-style: italic;
+    }
+
+    @media (max-width: 1200px) {
+      .main-grid {
+        grid-template-columns: 350px 1fr;
+      }
+    }
+
+    @media (max-width: 992px) {
+      html, body {
+        overflow: auto;
+      }
+
+      .app-shell {
+        height: auto;
+      }
+
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .left-panel {
+        overflow: visible;
+      }
+
+      .mini-chart-box {
+        min-height: 240px;
+      }
+
+      .mini-chart-canvas-wrap {
+        min-height: 180px;
+      }
+
+      .history-area {
+        max-height: 560px;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .app-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+      }
+
+      .app-title h1 {
+        font-size: 1.6rem;
+      }
+
+      .ai-row {
+        grid-template-columns: 1fr;
+      }
+
+      .visit-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- HEADER -->
+    <div class="app-header">
+      <div class="app-title">
+        <div style="font-size: 1.9rem;">🧑‍⚕️</div>
+        <div>
+          <h1>Smart Prima EMR</h1>
+          <div class="app-sub">From Data to Decision Support System</div>
         </div>
+      </div>
     </div>
 
-    <script>
-      // 1. KONEKSI SUPABASE
-      const SUPABASE_URL = 'https://tqwtswhvbjfiyziypqbw.supabase.co';
-      const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRxd3Rzd2h2YmpmaXl6aXlwcWJ3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMyNDQ4ODUsImV4cCI6MjA4ODgyMDg4NX0.9YNqK1Q7-WZAW5xYczyeh_NwZkDIabZA9-PFPS8__Sc';
-      const supaClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } });
+    <!-- MAIN -->
+    <div class="main-grid">
+      <!-- LEFT -->
+      <div class="panel left-panel">
+        <div class="search-wrap">
+          <div class="section-label">Cari Data Rekam Medis:</div>
+          <div class="input-group input-group-sm-custom">
+            <input type="text" id="search-patient" class="form-control" placeholder="Ketik No RM / Nama...">
+            <button id="btn-search" class="btn btn-primary">🔎</button>
+          </div>
+        </div>
 
-      let currentHistory = []; 
+        <div class="profile-mini">
+          <img class="avatar" src="https://cdn-icons-png.flaticon.com/512/3135/3135715.png" alt="avatar">
+          <div id="p-name" class="patient-name">-</div>
+          <div id="p-norm" class="patient-rm">No RM: -</div>
+          <div id="p-badges" class="flag-box"></div>
+          <div>
+            <span id="p-gender" class="badge-demo">Gender: -</span>
+            <span id="p-age" class="badge-demo">Umur: -</span><br>
+            <span id="p-kab" class="badge-demo">Kota: -</span>
+            <span id="p-telp" class="badge-demo">📞 -</span>
+          </div>
+        </div>
 
-      // 2. FUNGSI BANTUAN
-      const safeSetText = (id, text) => {
-          const el = document.getElementById(id);
-          if (el) el.innerText = text;
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Total Kunjungan</div>
+            <div id="p-visit-count" class="kpi-value text-primary">-</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Total Histori Tagihan</div>
+            <div id="p-visit-cost" class="kpi-value text-danger">-</div>
+          </div>
+        </div>
+
+        <div id="forecaster-box" class="forecast-box">
+          <div class="forecast-title">🗓️ Prediksi Jadwal Kontrol:</div>
+          <div id="p-next-visit" class="forecast-value">-</div>
+          <a id="btn-wa-reminder" href="#" target="_blank" class="btn btn-sm btn-success w-100 fw-bold">💬 Kirim WA Reminder</a>
+        </div>
+
+        <div class="mini-chart-box">
+          <div class="mini-chart-title">📈 Tren Tagihan (Klik Titik untuk Scroll):</div>
+          <div class="mini-chart-canvas-wrap">
+            <canvas id="chartPatientMini"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT -->
+      <div class="right-panel">
+        <div id="p-warning" class="alert-box panel"></div>
+
+        <div class="panel ai-box">
+          <div class="ai-title">🤖 AI Asisten EMR (Analisis Riwayat):</div>
+          <div class="ai-row">
+            <input type="text" id="ai-input" class="form-control" placeholder="Tanya AI: 'Obat apa yang sering dipakai?'">
+            <button id="btn-ai" class="btn btn-primary">Tanya AI</button>
+          </div>
+          <div id="ai-answer" class="ai-answer"></div>
+        </div>
+
+        <div class="panel timeline-shell">
+          <div class="timeline-head">
+            <h5 class="timeline-title">Timeline Riwayat Klinis & Resep</h5>
+            <div id="timeline-count" class="timeline-count">0 Kunjungan</div>
+          </div>
+
+          <div id="p-history-container" class="history-area">
+            <div class="empty-box">
+              <div style="font-size: 2rem; margin-bottom: 8px;">🔎</div>
+              <div style="font-size: 1.15rem; font-weight: 800;">Belum ada data pasien</div>
+              <div style="margin-top: 6px; font-size: 0.92rem;">Silakan cari pasien terlebih dahulu di panel sebelah kiri.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://tqwtswhvbjfiyziypqbw.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRxd3Rzd2h2YmpmaXl6aXlwcWJ3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMyNDQ4ODUsImV4cCI6MjA4ODgyMDg4NX0.9YNqK1Q7-WZAW5xYczyeh_NwZkDIabZA9-PFPS8__Sc'; // GANTI DENGAN KEY ASLI
+
+    const supaClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: { persistSession: false }
+    });
+
+    let chartInstances = {};
+    let currentHistory = [];
+
+    function setText(id, val) {
+      const el = document.getElementById(id);
+      if (el) el.innerText = val || '-';
+    }
+
+    function cleanString(str) {
+      return str ? String(str).replace(/'/g, '').trim() : '-';
+    }
+
+    function formatRp(num) {
+      const n = Number(num) || 0;
+      return 'Rp ' + n.toLocaleString('id-ID');
+    }
+
+    function formatRpShort(num) {
+      const n = Number(num) || 0;
+      if (n >= 1e9) return 'Rp ' + (n / 1e9).toFixed(2) + ' M';
+      if (n >= 1e6) return 'Rp ' + (n / 1e6).toFixed(2) + ' Jt';
+      if (n >= 1e3) return 'Rp ' + (n / 1e3).toFixed(0) + ' Rb';
+      return 'Rp ' + n.toLocaleString('id-ID');
+    }
+
+    function parseCustomDate(str) {
+      if (!str || str.length < 15) return new Date();
+
+      const day = str.substring(0, 2);
+      const monStr = str.substring(2, 5).toUpperCase();
+      const yr = '20' + str.substring(5, 7);
+      const time = str.substring(8, 16);
+
+      const months = {
+        JAN:'01', FEB:'02', MAR:'03', APR:'04', MAY:'05', JUN:'06',
+        JUL:'07', AUG:'08', SEP:'09', OCT:'10', NOV:'11', DEC:'12'
       };
 
-      const formatRpDetail = (num) => { 
-          let isNeg = num < 0; 
-          return (isNeg ? "- Rp " : "Rp ") + Math.abs(num).toLocaleString('id-ID'); 
-      };
-      
-      const cleanString = (str) => str ? String(str).replace(/'/g, "") : "-";
+      const mon = months[monStr] || '01';
+      const dt = new Date(yr + '-' + mon + '-' + day + 'T' + time);
+      return isNaN(dt.getTime()) ? new Date() : dt;
+    }
 
-      // 3. FUNGSI PENCARIAN UTAMA
-      async function executeSearch() {
-          const query = document.getElementById('search-patient').value.trim(); 
-          if(!query) return;
-          
-          let btn = document.getElementById('btn-search'); 
-          btn.innerText = "⏳"; btn.disabled = true; 
-          
-          document.getElementById('p-history-container').innerHTML = `
-            <div class="text-center p-5 mt-4">
-                <div class="spinner-border text-info mb-3" role="status"></div>
-                <h5 class="text-muted">Menarik data dari server rumah sakit...</h5>
-            </div>`;
-          document.getElementById('ai-answer').innerHTML = ""; // Reset jawaban AI
-          
-          try {
-              // Ambil 500 baris data terbaru milik pasien tersebut
-              const { data, error } = await supaClient
-                  .from('data_karsada')
-                  .select('*')
-                  .or(`NORM_MASK.ilike.%${query}%,NAME_MASK.ilike.%${query}%`)
-                  .order('TGL_REG', { ascending: false })
-                  .limit(500);
-                  
-              if(error) throw error;
-              
-              if(!data || data.length === 0) { 
-                  document.getElementById('p-history-container').innerHTML = `
-                    <div class="text-center text-danger p-5 border rounded bg-white shadow-sm mt-3">
-                        <h1 class="display-4 mb-3">⚠️</h1>
-                        <h4>Data Tidak Ditemukan</h4>
-                        <p>Pasien dengan pencarian <b>"${query}"</b> tidak terdaftar di dalam sistem.</p>
-                    </div>`; 
-                  return; 
+    function buildBadgeHtml(visitCount, totalBiaya) {
+      let html = '';
+      if (visitCount >= 4) {
+        html += '<span class="badge bg-warning text-dark me-1 border shadow-sm">👑 Pasien Loyal/Kronis</span>';
+      }
+      if (totalBiaya >= 10000000) {
+        html += '<span class="badge bg-danger text-white border shadow-sm">💎 VIP (High Value)</span>';
+      }
+      return html;
+    }
+
+    function classifyItem(item) {
+      const lower = item.toLowerCase();
+      if (
+        lower.includes('injeksi') ||
+        lower.includes('inj') ||
+        lower.includes('infus') ||
+        lower.includes('spuit') ||
+        lower.includes('catheter') ||
+        lower.includes('cath') ||
+        lower.includes('lab') ||
+        lower.includes('rontgen') ||
+        lower.includes('usg') ||
+        lower.includes('konsul') ||
+        lower.includes('set ') ||
+        lower.includes('nacl') ||
+        lower.includes('ringer')
+      ) {
+        return 'tindakan';
+      }
+      return 'obat';
+    }
+
+    function resetProfile() {
+      setText('p-name', '-');
+      setText('p-norm', 'No RM: -');
+      setText('p-gender', 'Gender: -');
+      setText('p-age', 'Umur: -');
+      setText('p-kab', 'Kota: -');
+      setText('p-telp', '📞 -');
+      setText('p-visit-count', '-');
+      setText('p-visit-cost', '-');
+      setText('p-next-visit', '-');
+      setText('timeline-count', '0 Kunjungan');
+
+      document.getElementById('p-badges').innerHTML = '';
+      document.getElementById('p-warning').style.display = 'none';
+      document.getElementById('forecaster-box').style.display = 'none';
+      document.getElementById('ai-answer').innerHTML = '';
+      currentHistory = [];
+
+      document.getElementById('p-history-container').innerHTML =
+        '<div class="empty-box"><div style="font-size:2rem; margin-bottom:8px;">🔎</div><div style="font-size:1.15rem; font-weight:800;">Belum ada data pasien</div><div style="margin-top:6px; font-size:0.92rem;">Silakan cari pasien terlebih dahulu di panel sebelah kiri.</div></div>';
+
+      renderEmptyChart();
+    }
+
+    function renderEmptyChart() {
+      if (chartInstances.patientMini) {
+        chartInstances.patientMini.destroy();
+      }
+
+      const ctx = document.getElementById('chartPatientMini').getContext('2d');
+      chartInstances.patientMini = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: ['K1'],
+          datasets: [{
+            data: [0],
+            borderColor: '#2563eb',
+            backgroundColor: 'rgba(37, 99, 235, 0.08)',
+            fill: true,
+            tension: 0.3,
+            pointRadius: 0,
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          layout: { padding: { top: 2, bottom: 0, left: 0, right: 0 } },
+          scales: {
+            x: {
+              display: true,
+              title: {
+                display: true,
+                text: 'Urutan Kunjungan',
+                color: '#475569',
+                font: { size: 11, weight: 'bold' }
+              },
+              ticks: {
+                color: '#64748b',
+                font: { size: 9, weight: '600' },
+                maxRotation: 0,
+                minRotation: 0
+              },
+              grid: { color: 'rgba(148, 163, 184, 0.12)' }
+            },
+            y: {
+              display: true,
+              title: {
+                display: true,
+                text: 'Tagihan (Rp)',
+                color: '#475569',
+                font: { size: 11, weight: 'bold' }
+              },
+              ticks: {
+                color: '#64748b',
+                font: { size: 9, weight: '600' }
+              },
+              grid: { color: 'rgba(148, 163, 184, 0.14)' }
+            }
+          }
+        }
+      });
+    }
+
+    function renderMiniChart(visitsAsc) {
+      const labels = [];
+      const values = [];
+
+      visitsAsc.forEach(function(v, idx) {
+        labels.push('K' + (idx + 1));
+        values.push(v.tarif);
+      });
+
+      if (chartInstances.patientMini) {
+        chartInstances.patientMini.destroy();
+      }
+
+      const ctx = document.getElementById('chartPatientMini').getContext('2d');
+
+      setTimeout(function() {
+        chartInstances.patientMini = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: labels,
+            datasets: [{
+              label: 'Tagihan',
+              data: values,
+              borderColor: '#2563eb',
+              backgroundColor: 'rgba(37, 99, 235, 0.12)',
+              fill: true,
+              tension: 0.25,
+              pointRadius: 3,
+              pointHoverRadius: 5,
+              hitRadius: 10,
+              borderWidth: 2.5
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            onClick: function(event, elements) {
+              if (elements.length > 0) {
+                const dataIndex = elements[0].index;
+                const targetCard = document.getElementById('visit-card-' + dataIndex);
+                if (targetCard) {
+                  targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  targetCard.classList.add('highlight-card');
+                  setTimeout(function() {
+                    targetCard.classList.remove('highlight-card');
+                  }, 1800);
+                }
               }
-              
-              // Simpan data untuk dibaca AI nanti
-              currentHistory = data; 
-              let p = data[0]; 
-              
-              // Update Biodata Kiri
-              safeSetText('p-name', cleanString(p.NAME_MASK)); 
-              safeSetText('p-norm', "No RM: " + cleanString(p.NORM_MASK)); 
-              safeSetText('p-gender', p.GENDER ? "Gender: " + cleanString(p.GENDER) : "-"); 
-              safeSetText('p-age', p.AGE ? cleanString(p.AGE) + " Thn" : "-"); 
-              safeSetText('p-kab', p["KOTA/KAB"] ? cleanString(p["KOTA/KAB"]) : "-"); 
-              safeSetText('p-telp', "📞 " + cleanString(p.TELP));
-              
-              // Kelompokkan Kunjungan
-              let groupedVisits = {};
-              data.forEach(d => {
-                 let noreg = cleanString(d.NOREG_MASK2) !== "-" ? cleanString(d.NOREG_MASK2) : cleanString(d.TGL_REG);
-                 if(!groupedVisits[noreg]) { 
-                     groupedVisits[noreg] = { 
-                         tgl: cleanString(d.TGL_REG).substring(0, 16), 
-                         inst: cleanString(d.INST), 
-                         diag: cleanString(d.ICD) !== "-" ? cleanString(d.ICD) : cleanString(d.KODE_ICD), 
-                         tarif: Number(d.TARIF_RS) || 0, 
-                         obat: [] 
-                     }; 
-                 }
-                 let namaObat = cleanString(d.NAMA_BARANG);
-                 if(namaObat !== "-") groupedVisits[noreg].obat.push(namaObat);
-              });
-              
-              // Render HTML Timeline
-              let html = ''; let totalBiaya = 0; let visitCount = 0;
-              Object.values(groupedVisits).forEach(v => {
-                 visitCount++; totalBiaya += v.tarif;
-                 let listObat = v.obat.length > 0 ? v.obat.join(', ') : '<i class="text-muted">Tidak ada resep/tindakan tercatat</i>';
-                 
-                 html += `
-                 <div class="card visit-card mb-3 border-0 shadow-sm bg-white">
-                    <div class="card-header bg-white border-bottom-0 pt-3 pb-0 d-flex justify-content-between align-items-center">
-                        <h6 class="fw-bold text-info mb-0">📅 ${v.tgl} <span class="text-muted ms-2 fw-normal">| 🏥 ${v.inst}</span></h6>
-                        <span class="badge bg-success bg-opacity-10 text-success border border-success px-2 py-1">${formatRpDetail(v.tarif)}</span>
-                    </div>
-                    <div class="card-body pt-2 pb-3">
-                        <div class="mb-2"><span class="badge bg-danger me-1">Diagnosis</span> <span class="text-dark fw-bold">${v.diag}</span></div>
-                        <div class="text-muted small bg-light p-2 rounded"><span class="badge bg-secondary me-1">Resep & Tindakan</span> ${listObat}</div>
-                    </div>
-                 </div>`;
-              });
-              
-              document.getElementById('p-history-container').innerHTML = html; 
-              safeSetText('p-visit-count', visitCount + " Kali"); 
-              safeSetText('p-visit-cost', formatRpDetail(totalBiaya));
-              
-          } catch (err) { 
-              console.error("Error Patient:", err); 
-              alert("Terjadi kesalahan koneksi database.");
-          } finally { 
-              btn.innerText = "CARI"; btn.disabled = false; 
+            },
+            onHover: function(event, chartElement) {
+              event.native.target.style.cursor = chartElement[0] ? 'pointer' : 'default';
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: function(ctx) {
+                    return 'Tagihan: ' + formatRp(ctx.raw);
+                  }
+                }
+              }
+            },
+            layout: {
+              padding: { top: 2, bottom: 0, left: 0, right: 0 }
+            },
+            scales: {
+              x: {
+                display: true,
+                title: {
+                  display: true,
+                  text: 'Urutan Kunjungan',
+                  color: '#475569',
+                  font: { size: 11, weight: 'bold' }
+                },
+                ticks: {
+                  color: '#64748b',
+                  font: { size: 9, weight: '600' },
+                  maxRotation: 0,
+                  minRotation: 0,
+                  autoSkip: true,
+                  maxTicksLimit: 6
+                },
+                grid: { color: 'rgba(148, 163, 184, 0.12)' }
+              },
+              y: {
+                display: true,
+                title: {
+                  display: true,
+                  text: 'Tagihan (Rp)',
+                  color: '#475569',
+                  font: { size: 11, weight: 'bold' }
+                },
+                ticks: {
+                  color: '#64748b',
+                  font: { size: 9, weight: '600' },
+                  callback: function(value) {
+                    if (value >= 1000000000) return (value / 1000000000).toFixed(1) + ' M';
+                    if (value >= 1000000) return (value / 1000000).toFixed(1) + ' Jt';
+                    if (value >= 1000) return (value / 1000).toFixed(0) + ' Rb';
+                    return value;
+                  }
+                },
+                grid: { color: 'rgba(148, 163, 184, 0.14)' }
+              }
+            }
           }
+        });
+      }, 120);
+    }
+
+    function renderTimeline(visitsDesc) {
+      let html = '';
+
+      visitsDesc.forEach(function(v) {
+        const obatList = [];
+        const tindakanList = [];
+
+        Object.keys(v.items).forEach(function(itemName) {
+          const qty = v.items[itemName];
+          const label = qty > 1
+            ? itemName + ' <b class="text-danger">(x' + qty + ')</b>'
+            : itemName;
+
+          if (classifyItem(itemName) === 'tindakan') {
+            tindakanList.push(label);
+          } else {
+            obatList.push(label);
+          }
+        });
+
+        let obatHtml = '';
+        let tindakanHtml = '';
+
+        if (obatList.length > 0) {
+          obatList.forEach(function(o) {
+            obatHtml += '<span class="item-badge item-obat">💊 ' + o + '</span>';
+          });
+        } else {
+          obatHtml = '<i class="subtle-text">Tidak ada obat tercatat</i>';
+        }
+
+        if (tindakanList.length > 0) {
+          tindakanList.forEach(function(t) {
+            tindakanHtml += '<span class="item-badge item-tindakan">🛠️ ' + t + '</span>';
+          });
+        } else {
+          tindakanHtml = '<i class="subtle-text">Tidak ada tindakan tercatat</i>';
+        }
+
+        html += ''
+          + '<div id="visit-card-' + v.originalIndex + '" class="visit-card">'
+          +   '<div class="visit-top">'
+          +     '<div>'
+          +       '<div class="visit-date">📅 ' + v.tgl + ' <span style="color:#64748b; font-weight:700;"> | 🏥 ' + v.inst + '</span></div>'
+          +     '</div>'
+          +     '<div class="visit-price">' + formatRp(v.tarif) + '</div>'
+          +   '</div>'
+          +   '<div class="diag-line"><span class="diag-pill">Diagnosis</span><span style="font-weight:800;">' + v.diag + '</span></div>'
+          +   '<div class="visit-grid">'
+          +     '<div>'
+          +       '<div class="mini-col-title">Daftar Obat (Farmasi)</div>'
+          +       obatHtml
+          +     '</div>'
+          +     '<div>'
+          +       '<div class="mini-col-title">Tindakan & Alkes</div>'
+          +       tindakanHtml
+          +     '</div>'
+          +   '</div>'
+          + '</div>';
+      });
+
+      document.getElementById('p-history-container').innerHTML = html;
+    }
+
+    function applyForecast(visitsAsc, patient) {
+      let totalDays = 0;
+      let validIntervals = 0;
+      const recentVisits = visitsAsc.slice(-4);
+
+      if (recentVisits.length >= 3) {
+        for (let i = 0; i < recentVisits.length - 1; i++) {
+          const d1 = parseCustomDate(recentVisits[i].tgl);
+          const d2 = parseCustomDate(recentVisits[i + 1].tgl);
+          const diffTime = Math.abs(d2 - d1);
+          const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+          if (diffDays > 0 && diffDays <= 180) {
+            totalDays += diffDays;
+            validIntervals++;
+          }
+        }
       }
 
-      // 4. FUNGSI AI (RULE-BASED)
-      function askAI() {
-          if(currentHistory.length === 0) return alert("Silakan cari data pasien terlebih dahulu!");
-          const q = (document.getElementById('ai-input').value || '').toLowerCase(); 
-          let ans = "Coba tanyakan <b>'obat apa saja'</b> atau <b>'penyakit/diagnosis apa'</b>.";
-          
-          if (q.includes("obat")) { 
-              let daftarObat = [...new Set(currentHistory.map(d => cleanString(d.NAMA_BARANG)).filter(Boolean))];
-              ans = `Daftar lengkap resep/tindakan yang pernah diberikan: <br><b>${daftarObat.join(', ')}</b>.`; 
-          } else if (q.includes("penyakit") || q.includes("diagnosis") || q.includes("icd")) { 
-              let daftarPenyakit = [...new Set(currentHistory.map(d => cleanString(d.ICD)).filter(Boolean))];
-              ans = `Diagnosis yang pernah tercatat untuk pasien ini meliputi: <br><b>${daftarPenyakit.join(', ')}</b>.`; 
-          }
-          
-          document.getElementById('ai-answer').innerHTML = "<strong>🤖 Prima AI:</strong> " + ans;
+      if (validIntervals >= 2) {
+        const avgDays = Math.round(totalDays / validIntervals);
+        const lastVisitDate = parseCustomDate(visitsAsc[visitsAsc.length - 1].tgl);
+        const nextVisitDate = new Date(lastVisitDate.getTime() + (avgDays * 24 * 60 * 60 * 1000));
+
+        const options = { day: 'numeric', month: 'short', year: 'numeric' };
+        const formattedDate = nextVisitDate.toLocaleDateString('id-ID', options);
+
+        setText('p-next-visit', formattedDate + ' (Jarak ±' + avgDays + ' hari)');
+
+        let phoneStr = cleanString(patient.TELP).replace(/\D/g, '');
+        if (phoneStr.startsWith('0')) phoneStr = '62' + phoneStr.substring(1);
+        if (!phoneStr.startsWith('62')) phoneStr = '62' + phoneStr;
+
+        const patientNameTitle = cleanString(patient.NAME_MASK).split(' ')[0];
+        const waMsg = 'Halo Bpk/Ibu ' + patientNameTitle + ', ini dari layanan Smart Prima EMR. Kami ingin mengingatkan estimasi jadwal kontrol Anda pada *' + formattedDate + '*.\n\nApakah Anda ingin kami bantu reservasikan antrean Poli dari sekarang?';
+
+        document.getElementById('btn-wa-reminder').href =
+          'https://wa.me/' + phoneStr + '?text=' + encodeURIComponent(waMsg);
+
+        document.getElementById('forecaster-box').style.display = 'block';
+      } else {
+        document.getElementById('forecaster-box').style.display = 'none';
       }
-    </script>
-  </body>
+    }
+
+    async function executeSearch() {
+      const query = document.getElementById('search-patient').value.trim();
+      if (!query) {
+        alert('Masukkan nama / No RM');
+        return;
+      }
+
+      const btn = document.getElementById('btn-search');
+      btn.disabled = true;
+      btn.innerText = '⏳';
+
+      document.getElementById('p-history-container').innerHTML =
+        '<div class="empty-box"><div class="spinner-border text-primary mb-2"></div><div style="font-weight:800; font-size:1rem;">Menganalisis rekam medis pasien...</div></div>';
+
+      document.getElementById('p-warning').style.display = 'none';
+      document.getElementById('forecaster-box').style.display = 'none';
+      document.getElementById('ai-answer').innerHTML = '';
+
+      try {
+        const { data, error } = await supaClient
+          .from('data_karsada')
+          .select('*')
+          .or('NORM_MASK.ilike.%' + query + '%,NAME_MASK.ilike.%' + query + '%')
+          .order('TGL_REG', { ascending: false })
+          .limit(500);
+
+        if (error) throw error;
+
+        if (!data || data.length === 0) {
+          resetProfile();
+          document.getElementById('p-history-container').innerHTML =
+            '<div class="empty-box"><div style="font-size:2rem; margin-bottom:8px;">❌</div><div style="font-size:1.1rem; font-weight:800;">Pasien tidak ditemukan</div><div style="margin-top:6px; font-size:0.92rem;">Coba gunakan kata kunci lain (No RM / Nama sebagian).</div></div>';
+          return;
+        }
+
+        currentHistory = data;
+        const p = data[0];
+
+        // PROFILE
+        setText('p-name', cleanString(p.NAME_MASK));
+        setText('p-norm', 'No RM: ' + cleanString(p.NORM_MASK));
+        setText('p-gender', 'Gender: ' + cleanString(p.GENDER));
+        setText('p-age', p.AGE ? cleanString(p.AGE) + ' Thn' : 'Umur: -');
+        setText('p-kab', cleanString(p['KOTA/KAB']));
+        setText('p-telp', '📞 ' + cleanString(p.TELP));
+
+        // GROUP VISITS
+        const grouped = {};
+
+        data.forEach(function(d) {
+          const tglRaw = cleanString(d.TGL_REG);
+          const tglKey = tglRaw.substring(0, 16);
+          const instKey = cleanString(d.INST);
+          const key = tglKey + '_' + instKey;
+
+          if (!grouped[key]) {
+            grouped[key] = {
+              tgl: tglKey,
+              inst: instKey,
+              diag: cleanString(d.ICD) !== '-' ? cleanString(d.ICD) : cleanString(d.KODE_ICD),
+              tarif: 0,
+              items: {},
+              originalIndex: 0
+            };
+          }
+
+          grouped[key].tarif += Number(d.TARIF_RS) || 0;
+
+          const item = cleanString(d.NAMA_BARANG);
+          if (item !== '-') {
+            grouped[key].items[item] = (grouped[key].items[item] || 0) + 1;
+          }
+        });
+
+        const visitsAsc = Object.values(grouped).sort(function(a, b) {
+          return parseCustomDate(a.tgl) - parseCustomDate(b.tgl);
+        });
+
+        let totalBiaya = 0;
+        visitsAsc.forEach(function(v, idx) {
+          v.originalIndex = idx;
+          totalBiaya += v.tarif;
+        });
+
+        setText('p-visit-count', visitsAsc.length + ' Kali');
+        setText('p-visit-cost', formatRp(totalBiaya));
+        setText('timeline-count', visitsAsc.length + ' Kunjungan');
+
+        document.getElementById('p-badges').innerHTML = buildBadgeHtml(visitsAsc.length, totalBiaya);
+
+        // WARNING
+        const warningBox = document.getElementById('p-warning');
+        const isChronic = visitsAsc.length >= 4;
+        const isVIP = totalBiaya >= 10000000;
+
+        if (isVIP && isChronic) {
+          warningBox.style.display = 'block';
+          warningBox.style.background = '#f0fdf4';
+          warningBox.style.borderColor = '#bbf7d0';
+          warningBox.style.color = '#166534';
+          warningBox.innerHTML = '💡 SMART INSIGHT: Ini adalah pasien pilar RS (VIP & Loyal). Berikan prioritas layanan jika memungkinkan.';
+        } else if (isChronic) {
+          warningBox.style.display = 'block';
+          warningBox.style.background = '#fffbeb';
+          warningBox.style.borderColor = '#fde68a';
+          warningBox.style.color = '#92400e';
+          warningBox.innerHTML = '⚠️ CLINICAL WARNING: Pasien memiliki riwayat kunjungan tinggi. Perhatikan terapi jangka panjang.';
+        } else {
+          warningBox.style.display = 'none';
+        }
+
+        // FORECAST
+        applyForecast(visitsAsc, p);
+
+        // CHART
+        renderMiniChart(visitsAsc);
+
+        // TIMELINE DESC
+        const visitsDesc = visitsAsc.slice().reverse();
+        renderTimeline(visitsDesc);
+
+      } catch (err) {
+        console.error(err);
+        document.getElementById('p-history-container').innerHTML =
+          '<div class="empty-box"><div style="font-size:2rem; margin-bottom:8px;">⚠️</div><div style="font-size:1.1rem; font-weight:800;">Terjadi error saat mengambil data</div><div style="margin-top:6px; font-size:0.9rem;">' + (err.message || err) + '</div></div>';
+      } finally {
+        btn.disabled = false;
+        btn.innerText = '🔎';
+      }
+    }
+
+    function askAI() {
+      if (!currentHistory.length) {
+        alert('Cari pasien dulu!');
+        return;
+      }
+
+      const q = (document.getElementById('ai-input').value || '').toLowerCase().trim();
+      let ans = "Coba tanyakan: 'obat apa yang sering dipakai?', 'diagnosis apa?', 'berapa kali kunjungan?', atau 'kapan terakhir berobat?'.";
+
+      const allItems = [...new Set(
+        currentHistory
+          .map(function(d) { return cleanString(d.NAMA_BARANG); })
+          .filter(function(x) { return x && x !== '-'; })
+      )];
+
+      const allDiag = [...new Set(
+        currentHistory
+          .map(function(d) {
+            return cleanString(d.ICD) !== '-' ? cleanString(d.ICD) : cleanString(d.KODE_ICD);
+          })
+          .filter(function(x) { return x && x !== '-'; })
+      )];
+
+      const visitKeys = new Set();
+      currentHistory.forEach(function(d) {
+        const tglRaw = cleanString(d.TGL_REG);
+        const tglKey = tglRaw.substring(0, 16);
+        const instKey = cleanString(d.INST);
+        visitKeys.add(tglKey + '_' + instKey);
+      });
+
+      const visitCount = visitKeys.size;
+      const totalBiaya = currentHistory.reduce(function(sum, d) {
+        return sum + (Number(d.TARIF_RS) || 0);
+      }, 0);
+
+      const sortedDates = currentHistory
+        .map(function(d) { return cleanString(d.TGL_REG); })
+        .filter(function(x) { return x !== '-'; })
+        .sort(function(a, b) { return parseCustomDate(b) - parseCustomDate(a); });
+
+      const latestDate = sortedDates.length ? sortedDates[0] : '-';
+
+      const itemFreq = {};
+      currentHistory.forEach(function(d) {
+        const item = cleanString(d.NAMA_BARANG);
+        if (item && item !== '-') {
+          itemFreq[item] = (itemFreq[item] || 0) + 1;
+        }
+      });
+
+      const topItems = Object.entries(itemFreq)
+        .sort(function(a, b) { return b[1] - a[1]; })
+        .slice(0, 5)
+        .map(function(entry) {
+          return entry[0] + ' (' + entry[1] + 'x)';
+        });
+
+      if (q.includes('obat') || q.includes('resep')) {
+        ans = 'Obat/tindakan yang pernah diberikan: <b>' + (allItems.join(', ') || '-') + '</b>.';
+      } else if (q.includes('sering') && (q.includes('obat') || q.includes('resep'))) {
+        ans = 'Obat/tindakan yang paling sering muncul: <b>' + (topItems.join(', ') || '-') + '</b>.';
+      } else if (q.includes('diagnosis') || q.includes('penyakit') || q.includes('sakit')) {
+        ans = 'Diagnosis yang tercatat: <b>' + (allDiag.join(', ') || '-') + '</b>.';
+      } else if (q.includes('berapa kali') || q.includes('jumlah kunjungan') || q.includes('kunjungan')) {
+        ans = 'Total estimasi kunjungan pasien ini adalah <b>' + visitCount + ' kali</b>.';
+      } else if (q.includes('tagihan') || q.includes('biaya') || q.includes('total biaya')) {
+        ans = 'Total histori tagihan pasien ini sekitar <b>' + formatRp(totalBiaya) + '</b>.';
+      } else if (q.includes('terakhir') || q.includes('kapan terakhir')) {
+        ans = 'Kunjungan terakhir yang terdeteksi: <b>' + latestDate + '</b>.';
+      }
+
+      document.getElementById('ai-answer').innerHTML = '<strong>🤖 AI Analysis:</strong> ' + ans;
+    }
+
+    window.addEventListener('DOMContentLoaded', function() {
+      resetProfile();
+
+      document.getElementById('btn-search').addEventListener('click', executeSearch);
+
+      document.getElementById('search-patient').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+          executeSearch();
+        }
+      });
+
+      document.getElementById('btn-ai').addEventListener('click', askAI);
+
+      document.getElementById('ai-input').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') {
+          askAI();
+        }
+      });
+    });
+  </script>
+</body>
 </html>
